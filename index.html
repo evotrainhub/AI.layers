@@ -1,0 +1,2542 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Straturile AI — The AI Stack 3D</title>
+  <meta name="description" content="Explorează interactiv în 3D cele 6 straturi ale inteligenței artificiale moderne: de la hardware și modele de bază, până la RAG, MCP, agenți și aplicații." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-top: #070b14;
+      --bg-bottom: #0f172a;
+      --glass-bg: rgba(11, 18, 34, 0.72);
+      --glass-border: rgba(148, 163, 184, 0.18);
+      --glass-highlight: rgba(255, 255, 255, 0.06);
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-pill: 999px;
+      --shadow-glass: 0 18px 48px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: var(--text-primary);
+      background:
+        radial-gradient(circle at 46% 42%, rgba(56, 189, 248, 0.09) 0%, rgba(129, 140, 248, 0.05) 32%, transparent 65%),
+        radial-gradient(circle at 80% 18%, rgba(167, 139, 250, 0.08) 0%, transparent 45%),
+        linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      cursor: grab;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    #canvas-container.pointer {
+      cursor: pointer;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 3D Anchored HTML Labels */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .layer-label {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform: translate3d(-9999px, -9999px, 0);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 10px 4px 5px;
+      border-radius: var(--radius-pill);
+      background: rgba(9, 14, 28, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      pointer-events: auto;
+      cursor: pointer;
+      transition: border-color 0.22s ease, background 0.22s ease, color 0.22s ease, opacity 0.25s ease, box-shadow 0.22s ease;
+      box-shadow: 0 6px 18px rgba(2, 6, 23, 0.42);
+    }
+
+    .layer-label::before {
+      content: '';
+      position: absolute;
+      right: 100%;
+      top: 50%;
+      width: 18px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--label-color, #38bdf8));
+      opacity: 0.65;
+      pointer-events: none;
+    }
+
+    .layer-label .lbl-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 600;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: #070b14;
+      background: var(--label-color, #38bdf8);
+      flex-shrink: 0;
+    }
+
+    .layer-label:hover,
+    .layer-label.hovered {
+      background: rgba(15, 23, 42, 0.9);
+      border-color: var(--label-color, #38bdf8);
+      color: var(--text-primary);
+      box-shadow: 0 0 18px color-mix(in srgb, var(--label-color, #38bdf8) 32%, transparent);
+    }
+
+    .layer-label.active {
+      background: rgba(15, 23, 42, 0.95);
+      border-color: var(--label-color, #38bdf8);
+      color: #ffffff;
+      box-shadow: 0 0 22px color-mix(in srgb, var(--label-color, #38bdf8) 45%, transparent);
+      z-index: 6;
+    }
+
+    .layer-label.dimmed {
+      opacity: 0.42;
+    }
+
+    .layer-label.pulse-hit {
+      border-color: #ffffff;
+      background: color-mix(in srgb, var(--label-color, #38bdf8) 28%, rgba(15, 23, 42, 0.95));
+      color: #ffffff;
+      box-shadow: 0 0 26px var(--label-color, #38bdf8);
+      opacity: 1 !important;
+    }
+
+    /* Header */
+    .app-header {
+      position: fixed;
+      top: 18px;
+      left: 20px;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #38bdf8, #a78bfa);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.85);
+      flex-shrink: 0;
+    }
+
+    .app-title {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      text-shadow: 0 2px 14px rgba(2, 6, 23, 0.65);
+    }
+
+    .app-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+      padding-left: 20px;
+      letter-spacing: 0.02em;
+    }
+
+    /* Simulation Live Status Pill */
+    #sim-status {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      z-index: 15;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 18px;
+      border-radius: var(--radius-pill);
+      background: rgba(11, 18, 34, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 12px 36px rgba(2, 6, 23, 0.6), 0 0 24px rgba(56, 189, 248, 0.18);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease, transform 0.28s ease, border-color 0.25s ease;
+      max-width: calc(100vw - 32px);
+    }
+
+    #sim-status.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .sim-pulse-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 12px #38bdf8;
+      animation: simBlink 0.9s infinite alternate;
+      flex-shrink: 0;
+    }
+
+    @keyframes simBlink {
+      from { transform: scale(0.85); opacity: 0.7; }
+      to { transform: scale(1.2); opacity: 1; }
+    }
+
+    #sim-status-text {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Detail Panel (Desktop right side / Mobile bottom card) */
+    #detail-panel {
+      position: fixed;
+      top: 50%;
+      right: 22px;
+      transform: translateY(-50%);
+      width: 348px;
+      max-height: calc(100vh - 150px);
+      overflow-y: auto;
+      z-index: 12;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-lg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: var(--shadow-glass);
+      padding: 20px 20px 18px;
+      transition: border-color 0.3s ease, box-shadow 0.3s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+
+    #detail-panel.panel-hidden {
+      transform: translateY(-50%) translateX(26px);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #detail-panel::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    #detail-panel::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 4px;
+    }
+
+    .panel-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .layer-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+    }
+
+    .panel-close-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: rgba(15, 23, 42, 0.55);
+      color: var(--text-muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 16px;
+      line-height: 1;
+      transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .panel-close-btn:hover {
+      background: rgba(30, 41, 59, 0.9);
+      color: #ffffff;
+      border-color: rgba(148, 163, 184, 0.45);
+    }
+
+    .panel-title {
+      font-size: 19px;
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+      margin-bottom: 10px;
+      color: var(--text-primary);
+    }
+
+    .analogy-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 11px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin-bottom: 14px;
+    }
+
+    .analogy-box strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .mode-indicator {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .panel-desc {
+      font-size: 14px;
+      line-height: 1.62;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+    }
+
+    .examples-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .chip {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      color: var(--text-primary);
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .panel-hint {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(148, 163, 184, 0.12);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .nav-arrows {
+      display: inline-flex;
+      gap: 6px;
+    }
+
+    .nav-arrow-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(15, 23, 42, 0.65);
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      transition: all 0.18s ease;
+    }
+
+    .nav-arrow-btn:hover {
+      background: rgba(30, 41, 59, 0.95);
+      color: #ffffff;
+      border-color: rgba(148, 163, 184, 0.45);
+    }
+
+    /* Bottom Control Bar */
+    .control-bar {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 14;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 14px;
+      border-radius: 18px;
+      background: rgba(10, 16, 30, 0.8);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: var(--shadow-glass);
+      max-width: calc(100vw - 24px);
+    }
+
+    .ctrl-divider {
+      width: 1px;
+      height: 26px;
+      background: rgba(148, 163, 184, 0.18);
+      flex-shrink: 0;
+    }
+
+    /* Slider Group */
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 0 4px;
+    }
+
+    .slider-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .slider-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #38bdf8;
+      min-width: 32px;
+      text-align: right;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 96px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.25);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #070b14;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.75);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #070b14;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.75);
+      cursor: pointer;
+    }
+
+    /* Buttons */
+    .ctrl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 11px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(15, 23, 42, 0.72);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(30, 41, 59, 0.92);
+      border-color: rgba(148, 163, 184, 0.45);
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.97);
+    }
+
+    .ctrl-btn.primary {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(129, 140, 248, 0.28));
+      border-color: rgba(56, 189, 248, 0.5);
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.18);
+    }
+
+    .ctrl-btn.primary:hover {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.36), rgba(129, 140, 248, 0.4));
+      border-color: rgba(56, 189, 248, 0.8);
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.3);
+    }
+
+    .ctrl-btn.primary.running {
+      border-color: #f472b6;
+      background: linear-gradient(135deg, rgba(244, 114, 182, 0.3), rgba(167, 139, 250, 0.32));
+    }
+
+    .ctrl-btn.sound-on {
+      border-color: rgba(52, 211, 153, 0.55);
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.12);
+    }
+
+    .ctrl-btn svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    /* Prompt Scenarios Popover */
+    #sim-menu {
+      position: fixed;
+      bottom: 78px;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px) scale(0.97);
+      z-index: 18;
+      width: 344px;
+      max-width: calc(100vw - 24px);
+      padding: 10px;
+      border-radius: 16px;
+      background: rgba(9, 15, 30, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 20px 50px rgba(2, 6, 23, 0.72), 0 0 28px rgba(56, 189, 248, 0.14);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    #sim-menu.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+
+    .sim-menu-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px 4px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .sim-option {
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      background: rgba(15, 23, 42, 0.65);
+      color: var(--text-primary);
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+    }
+
+    .sim-option:hover {
+      background: rgba(30, 41, 59, 0.9);
+      border-color: rgba(56, 189, 248, 0.55);
+      transform: translateY(-1px);
+    }
+
+    .sim-option-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+    }
+
+    .sim-option-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .sim-option-path {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      white-space: nowrap;
+    }
+
+    .sim-option-prompt {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    /* Segmented Toggle: Simplu / Tehnic */
+    .mode-toggle {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px;
+      border-radius: 11px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      height: 36px;
+    }
+
+    .mode-btn {
+      height: 28px;
+      padding: 0 11px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .mode-btn.active {
+      background: rgba(56, 189, 248, 0.22);
+      color: #ffffff;
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45);
+    }
+
+    /* Reopen Panel Pill (Desktop & Mobile) */
+    #mobile-info-trigger {
+      display: none;
+      position: fixed;
+      top: 18px;
+      right: 22px;
+      z-index: 13;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: var(--radius-pill);
+      background: rgba(11, 18, 34, 0.84);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 10px 26px rgba(2, 6, 23, 0.45);
+      cursor: pointer;
+      align-items: center;
+      gap: 7px;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    #mobile-info-trigger:hover {
+      background: rgba(30, 41, 59, 0.92);
+      border-color: rgba(56, 189, 248, 0.55);
+    }
+
+    #mobile-info-trigger.visible {
+      display: inline-flex;
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 960px) {
+      .app-header {
+        top: 14px;
+        left: 14px;
+      }
+
+      .app-title {
+        font-size: 17px;
+      }
+
+      .app-subtitle {
+        font-size: 11px;
+      }
+
+      #sim-status {
+        top: 62px;
+        padding: 8px 14px;
+      }
+
+      #sim-status-text {
+        font-size: 12px;
+      }
+
+      #detail-panel {
+        top: auto;
+        right: 12px;
+        left: 12px;
+        bottom: calc(138px + env(safe-area-inset-bottom, 0px));
+        transform: none;
+        width: auto;
+        max-height: 31vh;
+        padding: 13px 15px 12px;
+        border-radius: 16px;
+      }
+
+      #detail-panel.panel-hidden {
+        transform: translateY(20px);
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      #mobile-info-trigger {
+        top: 16px;
+        right: 14px;
+        height: 34px;
+        padding: 0 12px;
+        font-size: 12px;
+      }
+
+      #sim-menu {
+        bottom: calc(136px + env(safe-area-inset-bottom, 0px));
+        width: calc(100vw - 24px);
+      }
+
+      .panel-title {
+        font-size: 16px;
+        margin-bottom: 7px;
+      }
+
+      .analogy-box {
+        font-size: 11.5px;
+        padding: 5px 9px;
+        margin-bottom: 9px;
+      }
+
+      .panel-desc {
+        font-size: 13px;
+        line-height: 1.5;
+        margin-bottom: 11px;
+      }
+
+      .chip {
+        font-size: 11px;
+        padding: 4px 9px;
+      }
+
+      .panel-hint {
+        margin-top: 10px;
+        padding-top: 9px;
+        font-size: 11px;
+      }
+
+      .control-bar {
+        bottom: 10px;
+        left: 10px;
+        right: 10px;
+        transform: none;
+        max-width: none;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px 6px;
+        padding: 9px 10px calc(9px + env(safe-area-inset-bottom, 0px));
+        border-radius: 16px;
+      }
+
+      .ctrl-divider {
+        display: none;
+      }
+
+      .slider-group {
+        width: 100%;
+        justify-content: space-between;
+        padding: 0 2px;
+      }
+
+      .slider-group input[type="range"] {
+        flex: 1;
+        width: auto;
+        margin: 0 6px;
+      }
+
+      .ctrl-btn {
+        height: 34px;
+        padding: 0 10px;
+        font-size: 11.5px;
+        flex: 1 1 auto;
+      }
+
+      .mode-toggle {
+        height: 34px;
+      }
+
+      .mode-btn {
+        height: 26px;
+        padding: 0 9px;
+        font-size: 11.5px;
+      }
+
+      .layer-label {
+        font-size: 10.5px;
+        padding: 3px 8px 3px 4px;
+        gap: 5px;
+      }
+
+      .layer-label .lbl-num {
+        width: 17px;
+        height: 17px;
+        font-size: 9px;
+      }
+
+      .layer-label::before {
+        width: 10px;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .ctrl-btn .btn-hide-xs {
+        display: none;
+      }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Header -->
+  <header class="app-header">
+    <div class="brand-row">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <h1 class="app-title">Straturile AI</h1>
+    </div>
+    <p class="app-subtitle">The AI Stack • Arhitectură 3D interactivă</p>
+  </header>
+
+  <!-- Mobile trigger when detail card is dismissed -->
+  <button id="mobile-info-trigger" type="button" aria-label="Deschide detalii strat">
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+    <span>Detalii strat</span>
+  </button>
+
+  <!-- Live Simulation Status -->
+  <div id="sim-status" role="status" aria-live="polite">
+    <span class="sim-pulse-dot" id="sim-dot"></span>
+    <span id="sim-status-text">1. Primește cererea...</span>
+  </div>
+
+  <!-- 3D Scene Container -->
+  <div id="canvas-container" aria-label="Scenă 3D interactivă cu cele 6 straturi ale AI"></div>
+
+  <!-- 3D-Anchored HTML Labels -->
+  <div id="labels-layer" aria-hidden="false"></div>
+
+  <!-- Detail Panel (Glassmorphism) -->
+  <aside id="detail-panel" aria-label="Detalii strat selectat">
+    <div class="panel-top-bar">
+      <span class="layer-badge" id="panel-badge">STRATUL 01 / 06</span>
+      <button class="panel-close-btn" id="panel-close" type="button" title="Închide / Vedere generală" aria-label="Închide panoul">×</button>
+    </div>
+    <h2 class="panel-title" id="panel-title">Hardware &amp; Putere de calcul</h2>
+    <div class="analogy-box" id="panel-analogy">
+      <span>Analogie:</span> <strong>„Motorul și electricitatea”</strong>
+    </div>
+    <div class="mode-indicator" id="panel-mode-label">Pe înțelesul tuturor</div>
+    <p class="panel-desc" id="panel-desc"></p>
+    <div class="examples-label">Exemple cunoscute</div>
+    <div class="chips-wrap" id="panel-chips"></div>
+    <div class="panel-hint">
+      <span id="panel-hint-text">Click pe un strat sau rotește 360°</span>
+      <div class="nav-arrows">
+        <button class="nav-arrow-btn" id="prev-layer-btn" type="button" title="Stratul anterior" aria-label="Stratul anterior">↓</button>
+        <button class="nav-arrow-btn" id="next-layer-btn" type="button" title="Stratul următor" aria-label="Stratul următor">↑</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Prompt Scenarios Selector Popover -->
+  <div id="sim-menu" role="menu" aria-label="Alege un scenariu de prompt">
+    <div class="sim-menu-header">
+      <span>Alege un scenariu de prompt</span>
+      <span>Straturi active</span>
+    </div>
+    <button class="sim-option" type="button" data-scenario="simple" role="menuitem">
+      <div class="sim-option-top">
+        <span class="sim-option-title">1. Întrebare simplă</span>
+        <span class="sim-option-path">6 → 2 → 1 → 6</span>
+      </div>
+      <span class="sim-option-prompt">„Explică-mi fotosinteza pe scurt”</span>
+    </button>
+    <button class="sim-option" type="button" data-scenario="rag" role="menuitem">
+      <div class="sim-option-top">
+        <span class="sim-option-title">2. Întrebare din PDF-ul meu</span>
+        <span class="sim-option-path">6 → 3 → 2 → 1 → 6</span>
+      </div>
+      <span class="sim-option-prompt">„Ce scrie în contractul meu la pagina 4?”</span>
+    </button>
+    <button class="sim-option" type="button" data-scenario="agent" role="menuitem">
+      <div class="sim-option-top">
+        <span class="sim-option-title">3. Sarcină cu Agent &amp; Unelte</span>
+        <span class="sim-option-path">6 → 5 → 4 → 3 → 2 → 1 → 6</span>
+      </div>
+      <span class="sim-option-prompt">„Caută zboruri și trimite-mi un email”</span>
+    </button>
+  </div>
+
+  <!-- Bottom Control Bar -->
+  <nav class="control-bar" aria-label="Controale 3D">
+    <div class="slider-group">
+      <label class="slider-label" for="explode-slider">Desfă straturile</label>
+      <input id="explode-slider" type="range" min="0" max="100" value="32" aria-label="Desfă straturile" />
+      <span class="slider-val" id="explode-val">32%</span>
+    </div>
+
+    <div class="ctrl-divider"></div>
+
+    <button class="ctrl-btn primary" id="simulate-btn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      <span id="simulate-btn-text">Simulează un prompt</span>
+    </button>
+
+    <div class="mode-toggle" role="group" aria-label="Mod explicație">
+      <button class="mode-btn active" id="mode-simple" type="button" aria-pressed="true">Simplu</button>
+      <button class="mode-btn" id="mode-tech" type="button" aria-pressed="false">Tehnic</button>
+    </div>
+
+    <div class="ctrl-divider"></div>
+
+    <button class="ctrl-btn" id="reset-btn" type="button" title="Resetare vedere">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+      <span class="btn-hide-xs">Resetare</span>
+    </button>
+
+    <button class="ctrl-btn" id="sound-btn" type="button" title="Comută sunetul procedural">
+      <svg id="sound-icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+      <svg id="sound-icon-on" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+      <span id="sound-btn-text">Sunet: Oprit</span>
+    </button>
+  </nav>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================
+    // 1. DATA — Cele 6 Straturi ale AI (Română, diacritice corecte)
+    // =========================================================
+    const LAYERS_DATA = [
+      {
+        id: 1,
+        num: '01',
+        shortName: 'Hardware & Calcul',
+        name: 'Hardware & Putere de calcul',
+        colorHex: '#38bdf8',
+        colorInt: 0x38bdf8,
+        analogy: '„Motorul și electricitatea”',
+        simple: 'Calculatoarele super-rapide din centrele de date care fac posibile miliardele de calcule pe secundă ale AI-ului.',
+        tech: 'Infrastructură de calcul accelerat (GPU/TPU, clustere cloud) care susține antrenarea și inferența la scară mare.',
+        examples: ['NVIDIA', 'Google Cloud TPU', 'AWS'],
+        freq: 261.63 // C4
+      },
+      {
+        id: 2,
+        num: '02',
+        shortName: 'Modele de bază',
+        name: 'Modele de bază (LLM & Multimodale)',
+        colorHex: '#818cf8',
+        colorInt: 0x818cf8,
+        analogy: '„Creierul”',
+        simple: 'Inteligența propriu-zisă care înțelege întrebările tale și generează text, cod, imagini sau sunet.',
+        tech: 'Modele fundaționale (Transformer, multimodale) antrenate pe volume masive de date pentru predicție și raționament.',
+        examples: ['Gemini', 'ChatGPT (GPT)', 'Claude', 'Llama'],
+        freq: 293.66 // D4
+      },
+      {
+        id: 3,
+        num: '03',
+        shortName: 'Memorie & Date',
+        name: 'Memorie & Date (Context / RAG)',
+        colorHex: '#34d399',
+        colorInt: 0x34d399,
+        analogy: '„Biblioteca personală”',
+        simple: 'Documentele, PDF-urile și notițele tale pe care AI-ul le poate consulta ca să nu inventeze răspunsuri.',
+        tech: 'Baze de date vectoriale, embeddings și Retrieval-Augmented Generation (RAG) pentru ancorarea răspunsurilor în date reale.',
+        examples: ['NotebookLM', 'Google Drive', 'Pinecone'],
+        freq: 329.63 // E4
+      },
+      {
+        id: 4,
+        num: '04',
+        shortName: 'Unelte & API',
+        name: 'Unelte & Integrări (Tools / API / MCP)',
+        colorHex: '#fbbf24',
+        colorInt: 0xfbbf24,
+        analogy: '„Mâinile”',
+        simple: 'Conexiunile care îi permit AI-ului să caute pe internet, să trimită un email, să deschidă fișiere sau să ruleze cod.',
+        tech: 'Function Calling, API-uri externe și Model Context Protocol (MCP) pentru interacțiunea securizată cu sisteme terțe.',
+        examples: ['Google Search', 'MCP', 'Zapier', 'Gmail & Calendar'],
+        freq: 392.00 // G4
+      },
+      {
+        id: 5,
+        num: '05',
+        shortName: 'Agenți AI',
+        name: 'Agenți AI & Orchestrare',
+        colorHex: '#f472b6',
+        colorInt: 0xf472b6,
+        analogy: '„Managerul de proiect”',
+        simple: 'Un AI care nu doar răspunde, ci își face singur un plan, folosește unelte pas cu pas și verifică rezultatul.',
+        tech: 'Sisteme agentice și multi-agent (planning, tool-use loops, memory, evals) care execută autonom fluxuri complexe.',
+        examples: ['Google Antigravity', 'Claude Code', 'n8n', 'CrewAI'],
+        freq: 440.00 // A4
+      },
+      {
+        id: 6,
+        num: '06',
+        shortName: 'Aplicația / UI',
+        name: 'Aplicația / Interfața',
+        colorHex: '#a78bfa',
+        colorInt: 0xa78bfa,
+        analogy: '„Ce vezi și folosești tu”',
+        simple: 'Site-ul sau aplicația prietenoasă prin care interacționezi zilnic, fără să vezi toată complexitatea de dedesubt.',
+        tech: 'Stratul de prezentare (UI/UX, streaming, componente interactive) care integrează toate straturile inferioare într-un produs.',
+        examples: ['Canva AI', 'Cursor', 'Midjourney', 'aplicația Gemini'],
+        freq: 523.25 // C5
+      }
+    ];
+
+    // =========================================================
+    // 2. PROCEDURAL WEB AUDIO ENGINE (100% Web Audio API)
+    // =========================================================
+    class SoundEngine {
+      constructor() {
+        this.enabled = false;
+        this.ctx = null;
+      }
+
+      ensureContext() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggle() {
+        this.enabled = !this.enabled;
+        if (this.enabled) {
+          this.ensureContext();
+          this.playChord([392.0, 523.25, 659.25], 0.24, 0.05);
+        }
+        return this.enabled;
+      }
+
+      playTone(freq, duration = 0.16, gainVal = 0.055, type = 'sine') {
+        if (!this.enabled) return;
+        this.ensureContext();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.015, now + duration);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(gainVal, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      playHover(index) {
+        if (!this.enabled) return;
+        const f = LAYERS_DATA[index]?.freq || 440;
+        this.playTone(f * 1.5, 0.09, 0.022, 'sine');
+      }
+
+      playSelect(index) {
+        if (!this.enabled) return;
+        const f = LAYERS_DATA[index]?.freq || 440;
+        this.playTone(f, 0.22, 0.055, 'triangle');
+        setTimeout(() => this.playTone(f * 1.5, 0.18, 0.035, 'sine'), 45);
+      }
+
+      playPulseStep(index, goingUp = false) {
+        if (!this.enabled) return;
+        const f = (LAYERS_DATA[index]?.freq || 440) * (goingUp ? 1.5 : 1.0);
+        this.playTone(f, 0.28, 0.05, 'sine');
+      }
+
+      playChord(freqs, duration = 0.45, gainVal = 0.04) {
+        if (!this.enabled) return;
+        freqs.forEach((f, i) => {
+          setTimeout(() => this.playTone(f, duration, gainVal, 'sine'), i * 55);
+        });
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    // =========================================================
+    // 3. STATE
+    // =========================================================
+    const state = {
+      selectedIndex: null,      // 0..5 or null (overview)
+      hoveredIndex: null,
+      mode: 'simple',           // 'simple' | 'tech'
+      explodeTarget: 0.32,      // 0..1
+      explodeCurrent: 0.32,
+      isSimulating: false,
+      simScenarioKey: 'agent',
+      simActiveLayers: null,    // Set of layer indices active during simulation
+      simStartTime: 0,
+      simDuration: 6.2,         // seconds
+      simLastStage: -1,
+      cameraLerpActive: false,
+      targetCamPos: new THREE.Vector3(),
+      targetLookAt: new THREE.Vector3(),
+      mobilePanelDismissed: false
+    };
+
+    const isMobileViewport = () => window.innerWidth <= 960;
+
+    function getDefaultCameraView() {
+      const mobile = isMobileViewport();
+      return {
+        pos: mobile ? new THREE.Vector3(7.4, 3.6, 8.8) : new THREE.Vector3(6.8, 3.1, 7.6),
+        target: mobile ? new THREE.Vector3(0.0, -0.35, 0) : new THREE.Vector3(0.55, 0.05, 0)
+      };
+    }
+
+    // =========================================================
+    // 4. THREE.JS SCENE SETUP
+    // =========================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
+    const defaultView = getDefaultCameraView();
+    camera.position.copy(defaultView.pos);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.enablePan = false;
+    controls.minDistance = 5.2;
+    controls.maxDistance = 17.5;
+    controls.minPolarAngle = Math.PI * 0.12;
+    controls.maxPolarAngle = Math.PI * 0.62;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.55;
+    controls.target.copy(defaultView.target);
+
+    controls.addEventListener('start', () => {
+      controls.autoRotate = false;
+      state.cameraLerpActive = false;
+    });
+
+    // Lighting — balanced dark-tech studio setup
+    const ambientLight = new THREE.AmbientLight(0xcbd5e1, 0.75);
+    scene.add(ambientLight);
+
+    const keyLight = new THREE.DirectionalLight(0xe0f2fe, 1.45);
+    keyLight.position.set(6, 10, 7);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0xa78bfa, 1.1);
+    rimLight.position.set(-7, 5, -6);
+    scene.add(rimLight);
+
+    const underLight = new THREE.PointLight(0x38bdf8, 1.4, 16);
+    underLight.position.set(0, -4.2, 0);
+    scene.add(underLight);
+
+    // =========================================================
+    // 5. BASE GRID & AMBIENT PARTICLES
+    // =========================================================
+    const baseGridGroup = new THREE.Group();
+    const gridHelper = new THREE.GridHelper(20, 28, 0x38bdf8, 0x1e293b);
+    gridHelper.material.transparent = true;
+    gridHelper.material.opacity = 0.22;
+    baseGridGroup.add(gridHelper);
+
+    // Subtle concentric holographic rings on floor
+    [2.6, 4.4, 6.4].forEach((r, idx) => {
+      const ringGeo = new THREE.RingGeometry(r - 0.015, r + 0.015, 72);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: idx === 0 ? 0x38bdf8 : 0x6366f1,
+        transparent: true,
+        opacity: 0.22 - idx * 0.05,
+        side: THREE.DoubleSide
+      });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.01;
+      baseGridGroup.add(ring);
+    });
+    baseGridGroup.position.y = -3.35;
+    scene.add(baseGridGroup);
+
+    // Ambient Floating Particles
+    const ambientCount = 170;
+    const ambientPositions = new Float32Array(ambientCount * 3);
+    const ambientColors = new Float32Array(ambientCount * 3);
+    const ambientSpeeds = new Float32Array(ambientCount);
+    const palette = LAYERS_DATA.map(l => new THREE.Color(l.colorInt));
+
+    for (let i = 0; i < ambientCount; i++) {
+      const radius = 3.2 + Math.random() * 9.5;
+      const theta = Math.random() * Math.PI * 2;
+      ambientPositions[i * 3] = Math.cos(theta) * radius;
+      ambientPositions[i * 3 + 1] = (Math.random() - 0.5) * 11;
+      ambientPositions[i * 3 + 2] = Math.sin(theta) * radius;
+      ambientSpeeds[i] = 0.12 + Math.random() * 0.25;
+
+      const c = palette[i % palette.length];
+      ambientColors[i * 3] = c.r;
+      ambientColors[i * 3 + 1] = c.g;
+      ambientColors[i * 3 + 2] = c.b;
+    }
+
+    const ambientGeo = new THREE.BufferGeometry();
+    ambientGeo.setAttribute('position', new THREE.BufferAttribute(ambientPositions, 3));
+    ambientGeo.setAttribute('color', new THREE.BufferAttribute(ambientColors, 3));
+
+    const ambientMat = new THREE.PointsMaterial({
+      size: 0.065,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.55,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const ambientPoints = new THREE.Points(ambientGeo, ambientMat);
+    scene.add(ambientPoints);
+
+    // =========================================================
+    // 6. ROUNDED SLAB GEOMETRY & PROCEDURAL LAYER SYMBOLS
+    // =========================================================
+    function createRoundedRectShape(width, height, radius) {
+      const shape = new THREE.Shape();
+      const x = -width / 2;
+      const y = -height / 2;
+      shape.moveTo(x + radius, y);
+      shape.lineTo(x + width - radius, y);
+      shape.quadraticCurveTo(x + width, y, x + width, y + radius);
+      shape.lineTo(x + width, y + height - radius);
+      shape.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      shape.lineTo(x + radius, y + height);
+      shape.quadraticCurveTo(x, y + height, x, y + height - radius);
+      shape.lineTo(x, y + radius);
+      shape.quadraticCurveTo(x, y, x + radius, y);
+      return shape;
+    }
+
+    const SLAB_SIZE = 3.08;
+    const SLAB_RADIUS = 0.34;
+    const SLAB_THICKNESS = 0.15;
+
+    const slabShape = createRoundedRectShape(SLAB_SIZE, SLAB_SIZE, SLAB_RADIUS);
+    const slabGeometry = new THREE.ExtrudeGeometry(slabShape, {
+      depth: SLAB_THICKNESS,
+      bevelEnabled: true,
+      bevelThickness: 0.028,
+      bevelSize: 0.028,
+      bevelSegments: 3,
+      curveSegments: 16
+    });
+    slabGeometry.rotateX(Math.PI / 2);
+    slabGeometry.center();
+
+    // Inner dark smoked-glass core so stacked layers stay super legible and never visually muddle
+    const coreShape = createRoundedRectShape(SLAB_SIZE - 0.14, SLAB_SIZE - 0.14, SLAB_RADIUS - 0.04);
+    const coreGeometry = new THREE.ExtrudeGeometry(coreShape, {
+      depth: SLAB_THICKNESS * 0.52,
+      bevelEnabled: false,
+      curveSegments: 12
+    });
+    coreGeometry.rotateX(Math.PI / 2);
+    coreGeometry.center();
+
+    // Crisp 3D neon border tube around each slab
+    const rimPoints2D = slabShape.getSpacedPoints(96);
+    const rimPoints3D = rimPoints2D.slice(0, -1).map(p => new THREE.Vector3(p.x, 0, p.y));
+    const rimCurve = new THREE.CatmullRomCurve3(rimPoints3D, true, 'catmullrom', 0.15);
+    const rimTubeGeo = new THREE.TubeGeometry(rimCurve, 128, 0.024, 8, true);
+
+    // Outer hover/selection glowing halo tube
+    const auraShape = createRoundedRectShape(SLAB_SIZE + 0.22, SLAB_SIZE + 0.22, SLAB_RADIUS + 0.08);
+    const auraPts3D = auraShape.getSpacedPoints(96).slice(0, -1).map(p => new THREE.Vector3(p.x, 0, p.y));
+    const auraCurve = new THREE.CatmullRomCurve3(auraPts3D, true, 'catmullrom', 0.15);
+    const auraTubeGeo = new THREE.TubeGeometry(auraCurve, 128, 0.032, 8, true);
+
+    const rimGeo = new THREE.BufferGeometry().setFromPoints(rimPoints2D.map(p => new THREE.Vector3(p.x, 0, p.y)));
+
+    // Subtle inner surface tech grid for each slab
+    function createInnerGridLines(colorInt) {
+      const pts = [];
+      const half = 1.12;
+      const step = 0.56;
+      for (let v = -half; v <= half + 0.001; v += step) {
+        pts.push(new THREE.Vector3(-half, 0, v), new THREE.Vector3(half, 0, v));
+        pts.push(new THREE.Vector3(v, 0, -half), new THREE.Vector3(v, 0, half));
+      }
+      const geo = new THREE.BufferGeometry().setFromPoints(pts);
+      const mat = new THREE.LineBasicMaterial({
+        color: colorInt,
+        transparent: true,
+        opacity: 0.13,
+        blending: THREE.AdditiveBlending
+      });
+      return new THREE.LineSegments(geo, mat);
+    }
+
+    // Procedural symbols per layer (0 = bottom Hardware ... 5 = top UI)
+    function buildLayerSymbol(index, colorInt) {
+      const group = new THREE.Group();
+      const accentMat = new THREE.MeshStandardMaterial({
+        color: colorInt,
+        emissive: colorInt,
+        emissiveIntensity: 0.7,
+        roughness: 0.25,
+        metalness: 0.5
+      });
+      const darkChipMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        roughness: 0.35,
+        metalness: 0.8
+      });
+
+      if (index === 0) {
+        // 1. Hardware & Compute: 3x3 GPU microchip grid
+        const chipGeo = new THREE.BoxGeometry(0.36, 0.12, 0.36);
+        const coreGeo = new THREE.BoxGeometry(0.18, 0.03, 0.18);
+        const cores = [];
+        for (let gx = -1; gx <= 1; gx++) {
+          for (let gz = -1; gz <= 1; gz++) {
+            const chip = new THREE.Mesh(chipGeo, darkChipMat);
+            chip.position.set(gx * 0.52, 0.12, gz * 0.52);
+            group.add(chip);
+
+            const core = new THREE.Mesh(coreGeo, accentMat.clone());
+            core.position.set(gx * 0.52, 0.19, gz * 0.52);
+            group.add(core);
+            cores.push(core);
+          }
+        }
+        group.userData.animate = (t) => {
+          cores.forEach((c, i) => {
+            c.material.emissiveIntensity = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.6 + i * 0.7));
+          });
+        };
+      } else if (index === 1) {
+        // 2. Foundation Models: 3D mini neural network
+        const nodeGeo = new THREE.SphereGeometry(0.068, 16, 16);
+        const layersPos = [
+          [new THREE.Vector3(-0.62, 0.18, -0.35), new THREE.Vector3(-0.62, 0.18, 0.35), new THREE.Vector3(-0.62, 0.42, 0)],
+          [new THREE.Vector3(0, 0.15, -0.45), new THREE.Vector3(0, 0.38, -0.15), new THREE.Vector3(0, 0.15, 0.45), new THREE.Vector3(0, 0.38, 0.22)],
+          [new THREE.Vector3(0.62, 0.24, -0.25), new THREE.Vector3(0.62, 0.32, 0.25)]
+        ];
+        const nodes = [];
+        const linePts = [];
+
+        layersPos.forEach((col, ci) => {
+          col.forEach(p => {
+            const m = new THREE.Mesh(nodeGeo, accentMat.clone());
+            m.position.copy(p);
+            group.add(m);
+            nodes.push(m);
+          });
+          if (ci < layersPos.length - 1) {
+            const nextCol = layersPos[ci + 1];
+            col.forEach(a => nextCol.forEach(b => linePts.push(a, b)));
+          }
+        });
+
+        const synGeo = new THREE.BufferGeometry().setFromPoints(linePts);
+        const synMat = new THREE.LineBasicMaterial({
+          color: colorInt,
+          transparent: true,
+          opacity: 0.42,
+          blending: THREE.AdditiveBlending
+        });
+        group.add(new THREE.LineSegments(synGeo, synMat));
+
+        group.userData.animate = (t) => {
+          group.rotation.y = Math.sin(t * 0.45) * 0.22;
+          nodes.forEach((n, i) => {
+            const pulse = 0.88 + 0.24 * Math.sin(t * 3.1 + i * 0.85);
+            n.scale.setScalar(pulse);
+          });
+        };
+      } else if (index === 2) {
+        // 3. Memory & Data (RAG): Stacked translucent database cylinders + floating vector cubes
+        const discMat = new THREE.MeshPhysicalMaterial({
+          color: colorInt,
+          emissive: colorInt,
+          emissiveIntensity: 0.22,
+          transparent: true,
+          opacity: 0.38,
+          roughness: 0.18,
+          metalness: 0.1,
+          clearcoat: 1
+        });
+        const ringMat = new THREE.MeshBasicMaterial({ color: colorInt, transparent: true, opacity: 0.85 });
+
+        for (let i = 0; i < 3; i++) {
+          const y = 0.14 + i * 0.145;
+          const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.1, 32), discMat);
+          cyl.position.y = y;
+          group.add(cyl);
+
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.545, 0.014, 10, 48), ringMat);
+          rim.rotation.x = Math.PI / 2;
+          rim.position.y = y + 0.048;
+          group.add(rim);
+        }
+
+        const cubeGeo = new THREE.BoxGeometry(0.08, 0.08, 0.08);
+        const cubes = [];
+        for (let i = 0; i < 4; i++) {
+          const c = new THREE.Mesh(cubeGeo, accentMat);
+          group.add(c);
+          cubes.push(c);
+        }
+
+        group.userData.animate = (t) => {
+          cubes.forEach((c, i) => {
+            const a = t * 0.85 + (i * Math.PI) / 2;
+            c.position.set(Math.cos(a) * 0.84, 0.28 + Math.sin(t * 2 + i) * 0.07, Math.sin(a) * 0.84);
+            c.rotation.set(t + i, t * 0.7, 0);
+          });
+        };
+      } else if (index === 3) {
+        // 4. Tools & Integrations (API / MCP): Interlocking rotating connector rings
+        const ringA = new THREE.Group();
+        const torusA = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.042, 14, 48), accentMat);
+        torusA.rotation.x = Math.PI / 2;
+        ringA.add(torusA);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.14), accentMat);
+          tooth.position.set(Math.cos(a) * 0.52, 0, Math.sin(a) * 0.52);
+          tooth.rotation.y = -a;
+          ringA.add(tooth);
+        }
+        ringA.position.set(-0.32, 0.23, 0);
+        group.add(ringA);
+
+        const ringB = new THREE.Group();
+        const torusB = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.036, 14, 40), accentMat);
+        torusB.rotation.x = Math.PI / 2;
+        ringB.add(torusB);
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2;
+          const pin = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 12), accentMat);
+          pin.position.set(Math.cos(a) * 0.36, 0, Math.sin(a) * 0.36);
+          ringB.add(pin);
+        }
+        ringB.position.set(0.44, 0.26, 0.12);
+        group.add(ringB);
+
+        group.userData.animate = (t) => {
+          ringA.rotation.y = t * 0.55;
+          ringB.rotation.y = -t * 0.85;
+        };
+      } else if (index === 4) {
+        // 5. AI Agents & Orchestration: Central core + 3 orbiting satellite nodes
+        const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), accentMat);
+        core.position.y = 0.34;
+        group.add(core);
+
+        const orbitMat = new THREE.MeshBasicMaterial({
+          color: colorInt,
+          transparent: true,
+          opacity: 0.35
+        });
+        const satGeo = new THREE.SphereGeometry(0.072, 16, 16);
+        const orbits = [];
+
+        [
+          { r: 0.68, tiltX: 0.28, tiltZ: 0.15, speed: 1.05, phase: 0 },
+          { r: 0.68, tiltX: -0.32, tiltZ: 0.4, speed: 0.82, phase: 2.1 },
+          { r: 0.68, tiltX: 0.15, tiltZ: -0.45, speed: 1.25, phase: 4.2 }
+        ].forEach(cfg => {
+          const pivot = new THREE.Group();
+          pivot.position.y = 0.34;
+          pivot.rotation.set(cfg.tiltX, 0, cfg.tiltZ);
+
+          const track = new THREE.Mesh(new THREE.TorusGeometry(cfg.r, 0.008, 8, 56), orbitMat);
+          track.rotation.x = Math.PI / 2;
+          pivot.add(track);
+
+          const sat = new THREE.Mesh(satGeo, accentMat);
+          pivot.add(sat);
+          group.add(pivot);
+          orbits.push({ sat, cfg });
+        });
+
+        group.userData.animate = (t) => {
+          core.rotation.y = t * 0.9;
+          core.rotation.x = Math.sin(t * 0.8) * 0.25;
+          orbits.forEach(({ sat, cfg }) => {
+            const a = t * cfg.speed + cfg.phase;
+            sat.position.set(Math.cos(a) * cfg.r, 0, Math.sin(a) * cfg.r);
+          });
+        };
+      } else if (index === 5) {
+        // 6. Application / UI: Floating translucent mini UI window with glowing elements
+        const winGroup = new THREE.Group();
+        winGroup.position.y = 0.44;
+        winGroup.rotation.x = -0.18;
+
+        const paneMat = new THREE.MeshPhysicalMaterial({
+          color: colorInt,
+          emissive: colorInt,
+          emissiveIntensity: 0.18,
+          transparent: true,
+          opacity: 0.26,
+          roughness: 0.15,
+          side: THREE.DoubleSide
+        });
+        const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.32, 0.82), paneMat);
+        winGroup.add(pane);
+
+        // Border frame
+        const borderPts = [
+          new THREE.Vector3(-0.66, -0.41, 0.01),
+          new THREE.Vector3(0.66, -0.41, 0.01),
+          new THREE.Vector3(0.66, 0.41, 0.01),
+          new THREE.Vector3(-0.66, 0.41, 0.01),
+          new THREE.Vector3(-0.66, -0.41, 0.01)
+        ];
+        const borderLine = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(borderPts),
+          new THREE.LineBasicMaterial({ color: colorInt, transparent: true, opacity: 0.9 })
+        );
+        winGroup.add(borderLine);
+
+        // Top window dots
+        const dotGeo = new THREE.CircleGeometry(0.028, 12);
+        [-0.54, -0.45, -0.36].forEach((dx, di) => {
+          const dot = new THREE.Mesh(
+            dotGeo,
+            new THREE.MeshBasicMaterial({ color: di === 0 ? 0xf472b6 : di === 1 ? 0xfbbf24 : 0x34d399 })
+          );
+          dot.position.set(dx, 0.31, 0.015);
+          winGroup.add(dot);
+        });
+
+        // Glowing UI bars inside window
+        const barMat = new THREE.MeshBasicMaterial({ color: 0xe9d5ff, transparent: true, opacity: 0.78 });
+        const bar1 = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({ color: colorInt, transparent: true, opacity: 0.45 }));
+        bar1.position.set(-0.34, -0.06, 0.018);
+        winGroup.add(bar1);
+
+        const bar2 = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.09), barMat);
+        bar2.position.set(0.24, 0.08, 0.018);
+        winGroup.add(bar2);
+
+        const bar3 = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.07), new THREE.MeshBasicMaterial({ color: 0xc4b5fd, transparent: true, opacity: 0.55 }));
+        bar3.position.set(0.17, -0.06, 0.018);
+        winGroup.add(bar3);
+
+        const bar4 = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.09), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 }));
+        bar4.position.set(0.12, -0.22, 0.018);
+        winGroup.add(bar4);
+
+        group.add(winGroup);
+        group.userData.animate = (t) => {
+          winGroup.position.y = 0.45 + Math.sin(t * 1.8) * 0.045;
+          winGroup.rotation.y = Math.sin(t * 0.65) * 0.18;
+        };
+      }
+
+      return group;
+    }
+
+    // =========================================================
+    // 7. BUILD THE 6 STACK LAYERS & 3D HTML LABELS
+    // =========================================================
+    const stackGroup = new THREE.Group();
+    scene.add(stackGroup);
+
+    const layerObjects = [];
+    const hitMeshes = [];
+    const labelsLayerEl = document.getElementById('labels-layer');
+
+    LAYERS_DATA.forEach((data, index) => {
+      const group = new THREE.Group();
+
+      // Dark smoked-glass inner plate for strong layer separation and contrast
+      const coreMat = new THREE.MeshStandardMaterial({
+        color: 0x091122,
+        emissive: data.colorInt,
+        emissiveIntensity: 0.06,
+        transparent: true,
+        opacity: 0.58,
+        roughness: 0.45,
+        metalness: 0.35
+      });
+      const coreMesh = new THREE.Mesh(coreGeometry, coreMat);
+      coreMesh.userData.layerIndex = index;
+      group.add(coreMesh);
+
+      // Frosted holographic glass slab
+      const slabMat = new THREE.MeshPhysicalMaterial({
+        color: data.colorInt,
+        emissive: data.colorInt,
+        emissiveIntensity: 0.22,
+        transparent: true,
+        opacity: 0.34,
+        roughness: 0.16,
+        metalness: 0.18,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.1,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+
+      const slabMesh = new THREE.Mesh(slabGeometry, slabMat);
+      slabMesh.userData.layerIndex = index;
+      group.add(slabMesh);
+      hitMeshes.push(slabMesh);
+
+      // Crisp 3D neon border tube on top edge
+      const rimMatTop = new THREE.MeshStandardMaterial({
+        color: data.colorInt,
+        emissive: data.colorInt,
+        emissiveIntensity: 1.05,
+        transparent: true,
+        opacity: 0.92,
+        roughness: 0.2,
+        metalness: 0.1
+      });
+      const rimTop = new THREE.Mesh(rimTubeGeo, rimMatTop);
+      rimTop.position.y = SLAB_THICKNESS / 2 + 0.025;
+      group.add(rimTop);
+
+      // Outer glowing hover/selection aura ring
+      const auraMat = new THREE.MeshBasicMaterial({
+        color: data.colorInt,
+        transparent: true,
+        opacity: 0.0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const auraMesh = new THREE.Mesh(auraTubeGeo, auraMat);
+      auraMesh.position.y = SLAB_THICKNESS / 2 + 0.025;
+      group.add(auraMesh);
+
+      const rimMatBot = new THREE.LineBasicMaterial({
+        color: data.colorInt,
+        transparent: true,
+        opacity: 0.48,
+        blending: THREE.AdditiveBlending
+      });
+      const rimBot = new THREE.LineLoop(rimGeo, rimMatBot);
+      rimBot.position.y = -SLAB_THICKNESS / 2 - 0.028;
+      group.add(rimBot);
+
+      // Inner grid lines
+      const innerGrid = createInnerGridLines(data.colorInt);
+      innerGrid.position.y = SLAB_THICKNESS / 2 + 0.015;
+      group.add(innerGrid);
+
+      // Procedural 3D symbol on top of slab (slightly larger for crisp visibility)
+      const symbol = buildLayerSymbol(index, data.colorInt);
+      symbol.position.y = 0.06;
+      symbol.scale.setScalar(1.12);
+      symbol.traverse(child => {
+        if (child.isMesh) {
+          child.userData.layerIndex = index;
+          hitMeshes.push(child);
+        }
+      });
+      group.add(symbol);
+
+      stackGroup.add(group);
+
+      // Create 3D-anchored HTML label
+      const labelEl = document.createElement('button');
+      labelEl.type = 'button';
+      labelEl.className = 'layer-label';
+      labelEl.style.setProperty('--label-color', data.colorHex);
+      labelEl.innerHTML = `<span class="lbl-num">${data.num}</span><span>${data.shortName}</span>`;
+      labelEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectLayer(index);
+      });
+      labelEl.addEventListener('mouseenter', () => {
+        if (state.hoveredIndex !== index) {
+          state.hoveredIndex = index;
+          sound.playHover(index);
+        }
+      });
+      labelEl.addEventListener('mouseleave', () => {
+        if (state.hoveredIndex === index) state.hoveredIndex = null;
+      });
+      labelsLayerEl.appendChild(labelEl);
+
+      layerObjects.push({
+        index,
+        data,
+        group,
+        coreMat,
+        slabMesh,
+        slabMat,
+        rimMatTop,
+        auraMat,
+        rimMatBot,
+        innerGrid,
+        symbol,
+        labelEl,
+        pulseBoost: 0,
+        currentScale: 1
+      });
+    });
+
+    // =========================================================
+    // 8. VERTICAL DATA-FLOW PARTICLES BETWEEN LAYERS
+    // =========================================================
+    const flowCount = 84;
+    const flowPositions = new Float32Array(flowCount * 3);
+    const flowColors = new Float32Array(flowCount * 3);
+    const flowMeta = [];
+
+    for (let i = 0; i < flowCount; i++) {
+      const channel = i % 8;
+      const angle = (channel / 8) * Math.PI * 2 + Math.PI / 8;
+      const dist = 0.85 + (i % 3) * 0.28;
+      const dir = i % 2 === 0 ? 1 : -1;
+      flowMeta.push({
+        x: Math.cos(angle) * dist,
+        z: Math.sin(angle) * dist,
+        t: Math.random(),
+        speed: (0.14 + Math.random() * 0.16) * dir
+      });
+      const c = palette[i % palette.length];
+      flowColors[i * 3] = c.r;
+      flowColors[i * 3 + 1] = c.g;
+      flowColors[i * 3 + 2] = c.b;
+    }
+
+    const flowGeo = new THREE.BufferGeometry();
+    flowGeo.setAttribute('position', new THREE.BufferAttribute(flowPositions, 3));
+    flowGeo.setAttribute('color', new THREE.BufferAttribute(flowColors, 3));
+
+    const flowMat = new THREE.PointsMaterial({
+      size: 0.085,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const flowPoints = new THREE.Points(flowGeo, flowMat);
+    stackGroup.add(flowPoints);
+
+    // =========================================================
+    // 9. PROMPT SIMULATION ENERGY PULSE (ORB + RING)
+    // =========================================================
+    const pulseGroup = new THREE.Group();
+    pulseGroup.visible = false;
+
+    const pulseOrb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 20, 20),
+      new THREE.MeshBasicMaterial({ color: 0xffffff })
+    );
+    pulseGroup.add(pulseOrb);
+
+    const pulseHalo = new THREE.Mesh(
+      new THREE.SphereGeometry(0.36, 20, 20),
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.42,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    pulseGroup.add(pulseHalo);
+
+    const pulseWave = new THREE.Mesh(
+      new THREE.RingGeometry(0.45, 0.56, 48),
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.7,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    pulseWave.rotation.x = -Math.PI / 2;
+    pulseGroup.add(pulseWave);
+
+    const pulseLight = new THREE.PointLight(0x38bdf8, 3.2, 6.5);
+    pulseGroup.add(pulseLight);
+
+    stackGroup.add(pulseGroup);
+
+    // =========================================================
+    // 10. UI DOM BINDINGS
+    // =========================================================
+    const detailPanel = document.getElementById('detail-panel');
+    const panelBadge = document.getElementById('panel-badge');
+    const panelTitle = document.getElementById('panel-title');
+    const panelAnalogy = document.getElementById('panel-analogy');
+    const panelModeLabel = document.getElementById('panel-mode-label');
+    const panelDesc = document.getElementById('panel-desc');
+    const panelChips = document.getElementById('panel-chips');
+    const panelCloseBtn = document.getElementById('panel-close');
+    const mobileInfoTrigger = document.getElementById('mobile-info-trigger');
+    const prevLayerBtn = document.getElementById('prev-layer-btn');
+    const nextLayerBtn = document.getElementById('next-layer-btn');
+
+    const explodeSlider = document.getElementById('explode-slider');
+    const explodeVal = document.getElementById('explode-val');
+    const simulateBtn = document.getElementById('simulate-btn');
+    const simulateBtnText = document.getElementById('simulate-btn-text');
+    const simMenu = document.getElementById('sim-menu');
+    const simOptionBtns = document.querySelectorAll('.sim-option');
+    const simStatusEl = document.getElementById('sim-status');
+    const simStatusText = document.getElementById('sim-status-text');
+    const simDot = document.getElementById('sim-dot');
+    const modeSimpleBtn = document.getElementById('mode-simple');
+    const modeTechBtn = document.getElementById('mode-tech');
+    const resetBtn = document.getElementById('reset-btn');
+    const soundBtn = document.getElementById('sound-btn');
+    const soundBtnText = document.getElementById('sound-btn-text');
+    const soundIconOff = document.getElementById('sound-icon-off');
+    const soundIconOn = document.getElementById('sound-icon-on');
+
+    function getLayerY(index, explodeFactor) {
+      const spacing = 0.78 + explodeFactor * 0.72; // 0.78 (compact) -> 1.50 (exploded)
+      return (index - 2.5) * spacing;
+    }
+
+    function updateDetailPanel() {
+      const idx = state.selectedIndex !== null ? state.selectedIndex : 5; // default preview top layer on load
+      const data = LAYERS_DATA[idx];
+      const isOverview = state.selectedIndex === null;
+
+      panelBadge.textContent = isOverview ? `PREZENTARE • STRATUL ${data.num}` : `STRATUL ${data.num} / 06`;
+      panelBadge.style.color = data.colorHex;
+      panelBadge.style.background = `${data.colorHex}22`;
+      panelBadge.style.borderColor = `${data.colorHex}55`;
+
+      detailPanel.style.borderColor = isOverview ? 'rgba(148, 163, 184, 0.2)' : `${data.colorHex}66`;
+
+      panelTitle.textContent = data.name;
+      panelAnalogy.innerHTML = `<span>Analogie:</span> <strong>${data.analogy}</strong>`;
+      panelModeLabel.textContent = state.mode === 'simple' ? 'Pe înțelesul tuturor' : 'Explicație tehnică';
+      panelDesc.textContent = state.mode === 'simple' ? data.simple : data.tech;
+
+      panelChips.innerHTML = '';
+      data.examples.forEach(ex => {
+        const span = document.createElement('span');
+        span.className = 'chip';
+        span.textContent = ex;
+        span.style.borderColor = `${data.colorHex}44`;
+        panelChips.appendChild(span);
+      });
+
+      // Update label active/dimmed states
+      layerObjects.forEach(obj => {
+        obj.labelEl.classList.toggle('active', state.selectedIndex === obj.index);
+        obj.labelEl.classList.toggle('dimmed', state.selectedIndex !== null && state.selectedIndex !== obj.index);
+      });
+    }
+
+    function focusCameraOnLayer(index) {
+      const y = getLayerY(index, state.explodeTarget);
+      const mobile = isMobileViewport();
+      const dist = mobile ? 7.4 : 6.4;
+      const angle = Math.atan2(camera.position.z, camera.position.x);
+      // Keep a pleasant front-right perspective if user is at an awkward angle
+      const targetAngle = Number.isFinite(angle) ? angle : 0.72;
+
+      state.targetLookAt.set(mobile ? 0 : 0.55, y + (mobile ? -0.35 : 0.05), 0);
+      state.targetCamPos.set(
+        Math.cos(targetAngle) * dist,
+        y + (mobile ? 1.8 : 1.55),
+        Math.sin(targetAngle) * dist
+      );
+      state.cameraLerpActive = true;
+      controls.autoRotate = false;
+    }
+
+    function selectLayer(index) {
+      state.selectedIndex = index;
+      state.mobilePanelDismissed = false;
+      detailPanel.classList.remove('panel-hidden');
+      mobileInfoTrigger.classList.remove('visible');
+      updateDetailPanel();
+      focusCameraOnLayer(index);
+      sound.playSelect(index);
+    }
+
+    function resetView() {
+      state.selectedIndex = null;
+      const view = getDefaultCameraView();
+      state.targetCamPos.copy(view.pos);
+      state.targetLookAt.copy(view.target);
+      state.cameraLerpActive = true;
+      controls.autoRotate = true;
+      updateDetailPanel();
+      sound.playTone(349.23, 0.2, 0.04, 'sine');
+    }
+
+    // Event listeners for controls
+    explodeSlider.addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      state.explodeTarget = v / 100;
+      explodeVal.textContent = `${v}%`;
+      if (state.selectedIndex !== null) {
+        state.targetLookAt.y = getLayerY(state.selectedIndex, state.explodeTarget) + (isMobileViewport() ? -0.35 : 0.05);
+      }
+    });
+
+    modeSimpleBtn.addEventListener('click', () => {
+      if (state.mode === 'simple') return;
+      state.mode = 'simple';
+      modeSimpleBtn.classList.add('active');
+      modeSimpleBtn.setAttribute('aria-pressed', 'true');
+      modeTechBtn.classList.remove('active');
+      modeTechBtn.setAttribute('aria-pressed', 'false');
+      updateDetailPanel();
+      sound.playTone(440, 0.12, 0.035, 'sine');
+    });
+
+    modeTechBtn.addEventListener('click', () => {
+      if (state.mode === 'tech') return;
+      state.mode = 'tech';
+      modeTechBtn.classList.add('active');
+      modeTechBtn.setAttribute('aria-pressed', 'true');
+      modeSimpleBtn.classList.remove('active');
+      modeSimpleBtn.setAttribute('aria-pressed', 'false');
+      updateDetailPanel();
+      sound.playTone(554.37, 0.12, 0.035, 'sine');
+    });
+
+    resetBtn.addEventListener('click', () => {
+      explodeSlider.value = 32;
+      explodeVal.textContent = '32%';
+      state.explodeTarget = 0.32;
+      resetView();
+    });
+
+    soundBtn.addEventListener('click', () => {
+      const on = sound.toggle();
+      soundBtn.classList.toggle('sound-on', on);
+      soundBtnText.textContent = on ? 'Sunet: Pornit' : 'Sunet: Oprit';
+      soundIconOff.style.display = on ? 'none' : 'block';
+      soundIconOn.style.display = on ? 'block' : 'none';
+    });
+
+    panelCloseBtn.addEventListener('click', () => {
+      state.mobilePanelDismissed = true;
+      detailPanel.classList.add('panel-hidden');
+      mobileInfoTrigger.classList.add('visible');
+      if (state.selectedIndex !== null) {
+        resetView();
+      } else {
+        sound.playTone(320, 0.1, 0.03, 'sine');
+      }
+    });
+
+    mobileInfoTrigger.addEventListener('click', () => {
+      state.mobilePanelDismissed = false;
+      detailPanel.classList.remove('panel-hidden');
+      mobileInfoTrigger.classList.remove('visible');
+      sound.playTone(460, 0.1, 0.03, 'sine');
+    });
+
+    prevLayerBtn.addEventListener('click', () => {
+      const cur = state.selectedIndex !== null ? state.selectedIndex : 5;
+      selectLayer((cur - 1 + 6) % 6);
+    });
+
+    nextLayerBtn.addEventListener('click', () => {
+      const cur = state.selectedIndex !== null ? state.selectedIndex : 5;
+      selectLayer((cur + 1) % 6);
+    });
+
+    // =========================================================
+    // 11. PROMPT SIMULATION — 3 SCENARII REALE DE PROMPT
+    // =========================================================
+    const SIM_SCENARIOS = {
+      simple: {
+        duration: 4.8,
+        activeLayers: new Set([0, 1, 5]),
+        stages: [
+          { t: 0.00, layerIdx: 5, text: '1. Primește întrebarea simplă în chat...', goingUp: false },
+          { t: 0.24, layerIdx: 1, text: '2. Modelul (LLM) formulează explicația...', goingUp: false },
+          { t: 0.50, layerIdx: 0, text: '3. Calcul rapid pe GPU / TPU...', goingUp: false },
+          { t: 0.72, layerIdx: 1, text: '4. Generează textul token cu token...', goingUp: true },
+          { t: 0.88, layerIdx: 5, text: '✓ Răspuns livrat (fără RAG sau agenți)!', goingUp: true }
+        ]
+      },
+      rag: {
+        duration: 5.5,
+        activeLayers: new Set([0, 1, 2, 5]),
+        stages: [
+          { t: 0.00, layerIdx: 5, text: '1. Primește întrebarea despre PDF...', goingUp: false },
+          { t: 0.20, layerIdx: 2, text: '2. Caută pasajul relevant în document (RAG)...', goingUp: false },
+          { t: 0.40, layerIdx: 1, text: '3. Combină întrebarea cu contextul găsit...', goingUp: false },
+          { t: 0.58, layerIdx: 0, text: '4. Calcul accelerat pe GPU / TPU...', goingUp: false },
+          { t: 0.76, layerIdx: 1, text: '5. Formulează răspunsul ancorat în PDF...', goingUp: true },
+          { t: 0.90, layerIdx: 5, text: '✓ Răspuns livrat cu citare din document!', goingUp: true }
+        ]
+      },
+      agent: {
+        duration: 6.4,
+        activeLayers: new Set([0, 1, 2, 3, 4, 5]),
+        stages: [
+          { t: 0.00, layerIdx: 5, text: '1. Primește obiectivul în aplicație...', goingUp: false },
+          { t: 0.13, layerIdx: 4, text: '2. Agentul AI face planul de acțiune...', goingUp: false },
+          { t: 0.26, layerIdx: 3, text: '3. Apelează Google Search & Gmail (MCP)...', goingUp: false },
+          { t: 0.39, layerIdx: 2, text: '4. Citește preferințele din notițe (RAG)...', goingUp: false },
+          { t: 0.52, layerIdx: 1, text: '5. Modelul raționează și compune emailul...', goingUp: false },
+          { t: 0.65, layerIdx: 0, text: '6. Calcul accelerat pe clustere GPU...', goingUp: false },
+          { t: 0.78, layerIdx: 3, text: '7. Agentul trimite emailul prin unealtă...', goingUp: true },
+          { t: 0.90, layerIdx: 5, text: '✓ Sarcină finalizată și raportată!', goingUp: true }
+        ]
+      }
+    };
+
+    function closeSimMenu() {
+      simMenu.classList.remove('open');
+    }
+
+    function startPromptSimulation(scenarioKey = 'agent') {
+      closeSimMenu();
+      const scenario = SIM_SCENARIOS[scenarioKey] || SIM_SCENARIOS.agent;
+      state.simScenarioKey = scenarioKey;
+      state.simActiveLayers = scenario.activeLayers;
+      state.simDuration = scenario.duration;
+      state.isSimulating = true;
+      state.simStartTime = performance.now() / 1000;
+      state.simLastStage = -1;
+      state.selectedIndex = null;
+      updateDetailPanel();
+
+      // Gently frame the whole stack so user sees the full travel
+      const view = getDefaultCameraView();
+      state.targetCamPos.copy(view.pos);
+      state.targetLookAt.copy(view.target);
+      state.cameraLerpActive = true;
+
+      pulseGroup.visible = true;
+      simStatusEl.classList.add('visible');
+      simulateBtn.classList.add('running');
+      simulateBtnText.textContent = 'Simulare în curs...';
+
+      // Ensure enough spacing to appreciate the pulse
+      if (state.explodeTarget < 0.38) {
+        state.explodeTarget = 0.42;
+        explodeSlider.value = 42;
+        explodeVal.textContent = '42%';
+      }
+    }
+
+    simulateBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      simMenu.classList.toggle('open');
+      sound.playTone(440, 0.08, 0.025, 'sine');
+    });
+
+    simOptionBtns.forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        startPromptSimulation(btn.dataset.scenario);
+      });
+    });
+
+    document.addEventListener('click', (e) => {
+      if (simMenu.classList.contains('open') && !simMenu.contains(e.target) && e.target !== simulateBtn) {
+        closeSimMenu();
+      }
+    });
+
+    function updateSimulation(nowSec) {
+      if (!state.isSimulating) return;
+      const scenario = SIM_SCENARIOS[state.simScenarioKey] || SIM_SCENARIOS.agent;
+      const stages = scenario.stages;
+      const elapsed = nowSec - state.simStartTime;
+      const p = Math.min(elapsed / state.simDuration, 1);
+
+      // Determine active stage & smoothly interpolate pulse Y between stage waypoints
+      let stageIdx = 0;
+      for (let i = stages.length - 1; i >= 0; i--) {
+        if (p >= stages[i].t) {
+          stageIdx = i;
+          break;
+        }
+      }
+
+      const st = stages[stageIdx];
+      const nextSt = stages[Math.min(stageIdx + 1, stages.length - 1)];
+      let floatLayerIdx = st.layerIdx;
+      if (nextSt !== st && nextSt.t > st.t) {
+        const segP = Math.max(0, Math.min(1, (p - st.t) / (nextSt.t - st.t)));
+        // Smoothstep easing between active layers
+        const eased = segP * segP * (3 - 2 * segP);
+        floatLayerIdx = st.layerIdx + (nextSt.layerIdx - st.layerIdx) * eased;
+      }
+
+      const yBottom = getLayerY(0, state.explodeCurrent);
+      const yTop = getLayerY(5, state.explodeCurrent);
+      const pulseY = yBottom + (floatLayerIdx / 5) * (yTop - yBottom);
+      pulseGroup.position.set(0, pulseY + 0.08, 0);
+
+      // Expanding ring wave effect
+      const waveScale = 1 + ((elapsed * 2.5) % 1) * 2.2;
+      pulseWave.scale.setScalar(waveScale);
+      pulseWave.material.opacity = 0.76 * (1 - ((elapsed * 2.5) % 1));
+
+      const activeColor = LAYERS_DATA[st.layerIdx].colorInt;
+      const activeHex = LAYERS_DATA[st.layerIdx].colorHex;
+
+      pulseHalo.material.color.setHex(activeColor);
+      pulseWave.material.color.setHex(activeColor);
+      pulseLight.color.setHex(activeColor);
+
+      if (stageIdx !== state.simLastStage) {
+        state.simLastStage = stageIdx;
+        simStatusText.textContent = st.text;
+        simStatusEl.style.borderColor = `${activeHex}88`;
+        simDot.style.background = activeHex;
+        simDot.style.boxShadow = `0 0 12px ${activeHex}`;
+
+        layerObjects.forEach(o => o.labelEl.classList.remove('pulse-hit'));
+        layerObjects[st.layerIdx].pulseBoost = 1.0;
+        layerObjects[st.layerIdx].labelEl.classList.add('pulse-hit');
+
+        if (stageIdx === stages.length - 1) {
+          sound.playChord([523.25, 659.25, 783.99], 0.5, 0.045);
+        } else {
+          sound.playPulseStep(st.layerIdx, st.goingUp);
+        }
+      }
+
+      // Highlight only active layers as pulse passes through
+      const nearest = Math.round(floatLayerIdx);
+      if (layerObjects[nearest] && state.simActiveLayers?.has(nearest)) {
+        layerObjects[nearest].pulseBoost = Math.max(layerObjects[nearest].pulseBoost, 0.78);
+      }
+
+      if (p >= 1) {
+        state.isSimulating = false;
+        state.simActiveLayers = null;
+        pulseGroup.visible = false;
+        simulateBtn.classList.remove('running');
+        simulateBtnText.textContent = 'Simulează un prompt';
+        layerObjects.forEach(o => o.labelEl.classList.remove('pulse-hit'));
+        setTimeout(() => {
+          if (!state.isSimulating) {
+            simStatusEl.classList.remove('visible');
+          }
+        }, 1400);
+      }
+    }
+
+    // =========================================================
+    // 12. RAYCASTING (HOVER & CLICK ON 3D SLABS)
+    // =========================================================
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    function updatePointerFromEvent(e) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      updatePointerFromEvent(e);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(hitMeshes, false);
+
+      if (hits.length > 0) {
+        const idx = hits[0].object.userData.layerIndex;
+        if (state.hoveredIndex !== idx) {
+          state.hoveredIndex = idx;
+          sound.playHover(idx);
+        }
+        container.classList.add('pointer');
+      } else {
+        state.hoveredIndex = null;
+        container.classList.remove('pointer');
+      }
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      const dx = e.clientX - pointerDownPos.x;
+      const dy = e.clientY - pointerDownPos.y;
+      if (Math.hypot(dx, dy) > 6) return; // was a drag/orbit, not a click
+
+      updatePointerFromEvent(e);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(hitMeshes, false);
+
+      if (hits.length > 0) {
+        const idx = hits[0].object.userData.layerIndex;
+        selectLayer(idx);
+      } else if (state.selectedIndex !== null) {
+        resetView();
+      }
+    });
+
+    // =========================================================
+    // 13. 3D-ANCHORED LABELS PROJECTION (ANTI-OVERLAP)
+    // =========================================================
+    const tempVec = new THREE.Vector3();
+
+    function updateLabels() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const mobile = isMobileViewport();
+      const minGap = mobile ? 24 : 30;
+      const projected = [];
+
+      // Choose anchor corner on the side away from camera center so it sits cleanly on the edge
+      layerObjects.forEach(obj => {
+        tempVec.set(SLAB_SIZE * 0.52, obj.group.position.y + 0.03, SLAB_SIZE * 0.16);
+        tempVec.project(camera);
+
+        const visible = tempVec.z < 1;
+        const sx = (tempVec.x * 0.5 + 0.5) * w + (mobile ? 8 : 16);
+        const sy = (-tempVec.y * 0.5 + 0.5) * h;
+
+        projected.push({ obj, sx, sy, visible });
+      });
+
+      // Clamp Y first, then resolve overlaps in both directions so labels never stack at edges
+      const topLimit = mobile ? 64 : 74;
+      const bottomLimit = mobile
+        ? (state.mobilePanelDismissed ? h - 148 : Math.max(topLimit + minGap * 5, h * 0.48))
+        : h - 98;
+
+      projected.forEach(p => {
+        p.sy = Math.max(topLimit, Math.min(p.sy, bottomLimit));
+      });
+
+      projected.sort((a, b) => a.sy - b.sy);
+      for (let i = 1; i < projected.length; i++) {
+        if (projected[i].sy - projected[i - 1].sy < minGap) {
+          projected[i].sy = projected[i - 1].sy + minGap;
+        }
+      }
+      for (let i = projected.length - 1; i >= 0; i--) {
+        if (i === projected.length - 1 && projected[i].sy > bottomLimit) {
+          projected[i].sy = bottomLimit;
+        } else if (i < projected.length - 1 && projected[i + 1].sy - projected[i].sy < minGap) {
+          projected[i].sy = projected[i + 1].sy - minGap;
+        }
+      }
+
+      projected.forEach(({ obj, sx, sy, visible }) => {
+        const labelWidth = obj.labelEl.offsetWidth || (mobile ? 132 : 164);
+        const rightReserve = (mobile || state.mobilePanelDismissed) ? 16 : 388;
+        const maxLeft = w - rightReserve - labelWidth;
+        const clampedX = Math.max(14, Math.min(sx, maxLeft));
+        const clampedY = Math.max(topLimit, Math.min(sy, bottomLimit));
+
+        if (!visible) {
+          obj.labelEl.style.opacity = '0';
+          obj.labelEl.style.pointerEvents = 'none';
+        } else {
+          obj.labelEl.style.pointerEvents = 'auto';
+          obj.labelEl.style.opacity = '';
+          obj.labelEl.style.transform = `translate3d(${clampedX.toFixed(1)}px, ${(clampedY - 13).toFixed(1)}px, 0)`;
+        }
+
+        obj.labelEl.classList.toggle('hovered', state.hoveredIndex === obj.index);
+      });
+    }
+
+    // =========================================================
+    // 14. MAIN ANIMATION LOOP
+    // =========================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+      const nowSec = performance.now() / 1000;
+
+      // Smooth Exploded View interpolation
+      state.explodeCurrent += (state.explodeTarget - state.explodeCurrent) * Math.min(1, dt * 7.5);
+
+      // Adjust base grid smoothly below bottom layer
+      const bottomY = getLayerY(0, state.explodeCurrent);
+      const topY = getLayerY(5, state.explodeCurrent);
+      baseGridGroup.position.y = bottomY - 0.95;
+
+      // Update each layer position, scale, glow, and procedural symbol animation
+      const hasHover = state.hoveredIndex !== null;
+      const hasSelection = state.selectedIndex !== null;
+
+      layerObjects.forEach(obj => {
+        const isSelected = state.selectedIndex === obj.index;
+        const isHovered = state.hoveredIndex === obj.index;
+
+        obj.pulseBoost = Math.max(0, obj.pulseBoost - dt * 1.45);
+
+        const baseY = getLayerY(obj.index, state.explodeCurrent);
+        const floatOffset = Math.sin(elapsed * 1.15 + obj.index * 0.9) * 0.025;
+        const hoverLift = isHovered ? 0.095 : isSelected ? 0.045 : 0;
+        obj.group.position.y += ((baseY + floatOffset + hoverLift) - obj.group.position.y) * Math.min(1, dt * 10);
+
+        const targetScale = isHovered ? 1.07 : isSelected ? 1.055 : 1.0;
+        obj.currentScale += (targetScale - obj.currentScale) * Math.min(1, dt * 10);
+        obj.group.scale.setScalar(obj.currentScale);
+
+        // Strong visual emphasis on hover/select + subtle dimming of unfocused layers
+        let targetOpacity = 0.34;
+        let targetCoreOpacity = 0.58;
+        let targetEmissive = 0.22;
+        let targetRimEmissive = 1.05;
+        let targetRimOpacity = 0.92;
+        let targetAura = 0.0;
+
+        const isSimDimmed = state.isSimulating && state.simActiveLayers && !state.simActiveLayers.has(obj.index);
+
+        if (isSimDimmed || (hasSelection && !isSelected) || (hasHover && !isHovered && !isSelected)) {
+          targetOpacity = isSimDimmed ? 0.08 : 0.13;
+          targetCoreOpacity = isSimDimmed ? 0.16 : 0.30;
+          targetEmissive = isSimDimmed ? 0.03 : 0.07;
+          targetRimEmissive = isSimDimmed ? 0.18 : 0.35;
+          targetRimOpacity = isSimDimmed ? 0.22 : 0.38;
+        }
+        if (isSelected) {
+          targetOpacity = 0.48;
+          targetCoreOpacity = 0.72;
+          targetEmissive = 0.48;
+          targetRimEmissive = 1.85;
+          targetRimOpacity = 1.0;
+          targetAura = 0.55;
+        }
+        if (isHovered) {
+          targetOpacity = 0.56;
+          targetCoreOpacity = 0.78;
+          targetEmissive = 0.62;
+          targetRimEmissive = 2.25;
+          targetRimOpacity = 1.0;
+          targetAura = 0.82;
+        }
+
+        if (obj.pulseBoost > 0) {
+          targetOpacity = Math.max(targetOpacity, 0.34 + obj.pulseBoost * 0.30);
+          targetEmissive = Math.max(targetEmissive, 0.25 + obj.pulseBoost * 0.85);
+          targetRimEmissive = Math.max(targetRimEmissive, 1.1 + obj.pulseBoost * 1.4);
+          targetRimOpacity = 1.0;
+          targetAura = Math.max(targetAura, obj.pulseBoost * 0.9);
+        }
+
+        const lerpSpd = Math.min(1, dt * 10);
+        obj.slabMat.opacity += (targetOpacity - obj.slabMat.opacity) * lerpSpd;
+        obj.coreMat.opacity += (targetCoreOpacity - obj.coreMat.opacity) * lerpSpd;
+        obj.slabMat.emissiveIntensity += (targetEmissive - obj.slabMat.emissiveIntensity) * lerpSpd;
+        obj.rimMatTop.emissiveIntensity += (targetRimEmissive - obj.rimMatTop.emissiveIntensity) * lerpSpd;
+        obj.rimMatTop.opacity += (targetRimOpacity - obj.rimMatTop.opacity) * lerpSpd;
+        obj.auraMat.opacity += (targetAura - obj.auraMat.opacity) * lerpSpd;
+
+        // Sync label dimming dynamically on hover or scenario simulation
+        const dimLabel = isSimDimmed || (hasSelection && !isSelected && !isHovered) || (hasHover && !isHovered && !isSelected);
+        obj.labelEl.classList.toggle('dimmed', dimLabel);
+
+        if (obj.symbol.userData.animate) {
+          obj.symbol.userData.animate(elapsed);
+        }
+      });
+
+      // Animate vertical data-flow particles between bottomY and topY
+      const fPos = flowGeo.attributes.position.array;
+      const span = Math.max(1.5, topY - bottomY);
+      for (let i = 0; i < flowCount; i++) {
+        const m = flowMeta[i];
+        m.t += m.speed * dt * (state.isSimulating ? 2.2 : 1.0);
+        if (m.t > 1) m.t -= 1;
+        if (m.t < 0) m.t += 1;
+
+        fPos[i * 3] = m.x;
+        fPos[i * 3 + 1] = bottomY + m.t * span;
+        fPos[i * 3 + 2] = m.z;
+      }
+      flowGeo.attributes.position.needsUpdate = true;
+
+      // Animate ambient floating particles
+      const aPos = ambientGeo.attributes.position.array;
+      for (let i = 0; i < ambientCount; i++) {
+        aPos[i * 3 + 1] += ambientSpeeds[i] * dt * 0.35;
+        if (aPos[i * 3 + 1] > 5.8) aPos[i * 3 + 1] = -5.8;
+      }
+      ambientGeo.attributes.position.needsUpdate = true;
+      ambientPoints.rotation.y = elapsed * 0.025;
+
+      // Update Prompt Simulation if active
+      updateSimulation(nowSec);
+
+      // Smooth camera transition (lerp)
+      if (state.cameraLerpActive) {
+        const alpha = Math.min(1, dt * 4.8);
+        camera.position.lerp(state.targetCamPos, alpha);
+        controls.target.lerp(state.targetLookAt, alpha);
+        if (
+          camera.position.distanceTo(state.targetCamPos) < 0.03 &&
+          controls.target.distanceTo(state.targetLookAt) < 0.03
+        ) {
+          state.cameraLerpActive = false;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+      updateLabels();
+    }
+
+    // =========================================================
+    // 15. RESIZE HANDLER & INITIAL RENDER
+    // =========================================================
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    });
+
+    updateDetailPanel();
+    animate();
+  </script>
+</body>
+</html>
